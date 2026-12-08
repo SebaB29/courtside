@@ -42,13 +42,16 @@ function formatearReloj(seg) {
 }
 
 function actualizarEstadoBotonesMinuto() {
-    const activo = Boolean(estado.intervaloMinuto);
-    const texto = activo
+    const timerActivo = Boolean(estado.intervaloMinuto);
+    const texto = timerActivo
         ? `⏱ ${formatearReloj(estado.segundosMinuto)}`
         : "⏱ Minuto";
 
-    $("btn-tm-local").disabled = activo;
-    $("btn-tm-visitante").disabled = activo;
+    const tmLocal = estado.tablero?.tiempos_muertos?.LOCAL ?? 0;
+    const tmVisitante = estado.tablero?.tiempos_muertos?.VISITANTE ?? 0;
+
+    $("btn-tm-local").disabled = timerActivo || tmLocal <= 0;
+    $("btn-tm-visitante").disabled = timerActivo || tmVisitante <= 0;
     $("btn-tm-local").textContent = texto;
     $("btn-tm-visitante").textContent = texto;
 }
@@ -332,14 +335,21 @@ function renderTablero() {
 
     $("badge-faltas-local").textContent = `Faltas Q: ${t.faltas_equipo.LOCAL.cantidad}`;
     $("badge-faltas-visitante").textContent = `Faltas Q: ${t.faltas_equipo.VISITANTE.cantidad}`;
-    $("badge-bonus-local").classList.toggle("oculto", !t.faltas_equipo.LOCAL.bonus);
-    $("badge-bonus-visitante").classList.toggle("oculto", !t.faltas_equipo.VISITANTE.bonus);
+
+    $("badge-bonus-local").classList.toggle("active", Boolean(t.faltas_equipo.LOCAL.bonus));
+    $("badge-bonus-visitante").classList.toggle("active", Boolean(t.faltas_equipo.VISITANTE.bonus));
+
+    const tmLocal = t.tiempos_muertos?.LOCAL ?? 0;
+    const tmVisitante = t.tiempos_muertos?.VISITANTE ?? 0;
+    $("tm-restantes-local").textContent = `Disp: ${tmLocal}`;
+    $("tm-restantes-visitante").textContent = `Disp: ${tmVisitante}`;
 
     renderCanchaEquipo("LOCAL", "cancha-local", POSICIONES_LOCAL);
     renderCanchaEquipo("VISITANTE", "cancha-visitante", POSICIONES_VISITANTE);
     renderBancoEquipo("LOCAL", "banco-local");
     renderBancoEquipo("VISITANTE", "banco-visitante");
     actualizarBarraSeleccion();
+    actualizarEstadoBotonesMinuto();
 }
 
 function renderCanchaEquipo(equipo, contenedorId, coords) {

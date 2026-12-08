@@ -280,9 +280,24 @@ input:focus {
 
 .team-meta {
     display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.meta-row {
+    display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.team-visitante .meta-row {
+    justify-content: flex-end;
+}
+
+@media (max-width: 960px) {
+    .team-visitante .meta-row {
+        justify-content: flex-start;
+    }
 }
 
 .pill {
@@ -863,4 +878,35 @@ input:focus {
     .court {
         height: 420px;
     }
+}
+
+.tm-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tm-count {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pill-bonus-indicator {
+    background: rgba(148, 163, 184, 0.1);
+    border: 1px dashed rgba(148, 163, 184, 0.3);
+    color: rgba(148, 163, 184, 0.45);
+    transition: all 0.2s ease;
+}
+
+.pill-bonus-indicator.active {
+    background: #dc2626;
+    border: 1px solid #f87171;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(220, 38, 38, 0.55);
 }

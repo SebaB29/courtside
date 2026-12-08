@@ -146,5 +146,39 @@ def obtener_resumen_tablero(db: Session, partido: Partido) -> dict:
             "LOCAL": {"cantidad": faltas_equipo_cuarto["LOCAL"], "bonus": faltas_equipo_cuarto["LOCAL"] >= 5},
             "VISITANTE": {"cantidad": faltas_equipo_cuarto["VISITANTE"], "bonus": faltas_equipo_cuarto["VISITANTE"] >= 5},
         },
-        "jugadores": list(stats_jugadores.values())
+        "jugadores": list(stats_jugadores.values()),
+        "tiempos_muertos": {
+            "LOCAL": tiempos_muertos_restantes(db, partido, "LOCAL"),
+            "VISITANTE": tiempos_muertos_restantes(db, partido, "VISITANTE"),
+        },
     }
+
+
+def tiempos_muertos_restantes(db: Session, partido: Partido, equipo: str) -> int:
+    cuarto = partido.cuarto_actual
+    if cuarto in (1, 2):
+        limite = 2
+        usados = db.query(Evento).filter(
+            Evento.partido_id == partido.id,
+            Evento.equipo == equipo,
+            Evento.tipo == "TIEMPO_MUERTO",
+            Evento.cuarto.in_([1, 2])
+        ).count()
+    elif cuarto in (3, 4):
+        limite = 3
+        usados = db.query(Evento).filter(
+            Evento.partido_id == partido.id,
+            Evento.equipo == equipo,
+            Evento.tipo == "TIEMPO_MUERTO",
+            Evento.cuarto.in_([3, 4])
+        ).count()
+    else:
+        limite = 1
+        usados = db.query(Evento).filter(
+            Evento.partido_id == partido.id,
+            Evento.equipo == equipo,
+            Evento.tipo == "TIEMPO_MUERTO",
+            Evento.cuarto == cuarto
+        ).count()
+
+    return max(0, limite - usados)
