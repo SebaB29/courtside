@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CourtSide — Mesa de Control de Básquet</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-dot"></span>
+            <h1>COURTSIDE</h1>
+        </div>
+        <div class="topbar-actions">
+            <button id="btn-nuevo-partido" class="btn btn-ghost">Nuevo Partido</button>
+        </div>
+    </header>
+
+    <!-- VISTA 1: CONFIGURACIÓN -->
+    <section id="vista-config" class="card-setup">
+        <div class="setup-top">
+            <div>
+                <h2>Armar Partido</h2>
+                <p class="muted">Cargá cada jugador con su número y nombre por separado.</p>
+            </div>
+            <button id="btn-cargar-demo" type="button" class="btn btn-outline">Cargar Ejemplo</button>
+        </div>
+
+        <div class="setup-grid">
+            <!-- LOCAL -->
+            <div class="setup-col">
+                <label class="field-label">Equipo Local
+                    <input id="nombre-local" type="text" placeholder="Ej: Obras" />
+                </label>
+
+                <div class="add-player-row">
+                    <input id="num-local" type="text" class="input-num" maxlength="2" placeholder="#"
+                        aria-label="Número local" />
+                    <input id="nom-local" type="text" class="input-name" placeholder="Nombre del jugador"
+                        aria-label="Nombre local" />
+                    <button id="btn-add-local" type="button" class="btn btn-add">+ Agregar</button>
+                </div>
+
+                <ul id="lista-alta-local" class="roster-list"></ul>
+            </div>
+
+            <!-- VISITANTE -->
+            <div class="setup-col">
+                <label class="field-label">Equipo Visitante
+                    <input id="nombre-visitante" type="text" placeholder="Ej: Quimsa" />
+                </label>
+
+                <div class="add-player-row">
+                    <input id="num-visitante" type="text" class="input-num" maxlength="2" placeholder="#"
+                        aria-label="Número visitante" />
+                    <input id="nom-visitante" type="text" class="input-name" placeholder="Nombre del jugador"
+                        aria-label="Nombre visitante" />
+                    <button id="btn-add-visitante" type="button" class="btn btn-add">+ Agregar</button>
+                </div>
+
+                <ul id="lista-alta-visitante" class="roster-list"></ul>
+            </div>
+        </div>
+
+        <div class="setup-footer">
+            <button id="btn-crear-partido" class="btn btn-primary">Elegir Quintetos Iniciales →</button>
+        </div>
+    </section>
+
+    <!-- VISTA 2: SELECCIÓN DE 5 TITULARES -->
+    <section id="vista-quintetos" class="card-setup oculto">
+        <h2>Quintetos Iniciales</h2>
+        <p class="muted">Elegí exactamente 5 jugadores por equipo para saltar a la cancha.</p>
+
+        <div class="setup-grid">
+            <div class="setup-col">
+                <h3 id="titulo-quinteto-local">Local (<span id="count-q-local">0</span>/5)</h3>
+                <div id="lista-q-local" class="quinteto-list"></div>
+            </div>
+            <div class="setup-col">
+                <h3 id="titulo-quinteto-visitante">Visitante (<span id="count-q-visitante">0</span>/5)</h3>
+                <div id="lista-q-visitante" class="quinteto-list"></div>
+            </div>
+        </div>
+
+        <div class="setup-footer">
+            <button id="btn-iniciar-partido" class="btn btn-primary" disabled>Saltar a la Cancha</button>
+        </div>
+    </section>
+
+    <!-- VISTA 3: CANCHA Y TABLERO MODERNO -->
+    <main id="vista-tablero" class="arena oculto">
+        <!-- HUD SUPERIOR: MARCADOR, CUARTO Y RELOJ -->
+        <section class="scoreboard-hud">
+            <div class="team-hud team-local">
+                <div class="team-name-row">
+                    <span class="team-tag">LOCAL</span>
+                    <h2 id="lbl-nombre-local">LOCAL</h2>
+                </div>
+                <div class="team-meta">
+                    <span id="badge-faltas-local" class="pill">Faltas Q: 0</span>
+                    <span id="badge-bonus-local" class="pill pill-bonus oculto">BONUS</span>
+                    <button id="btn-tm-local" class="btn btn-chip">⏱ Minuto</button>
+                </div>
+            </div>
+
+            <div class="center-hud">
+                <div class="scores">
+                    <span id="score-local" class="score-num">0</span>
+                    <div class="clock-box">
+                        <span id="lbl-cuarto" class="quarter-label">Q1</span>
+                        <span id="reloj-display" class="clock-time">10:00</span>
+                        <div class="clock-btns">
+                            <button id="btn-reloj-toggle" class="btn btn-clock">Iniciar</button>
+                            <button id="btn-reloj-reset" class="btn btn-clock-ghost">10:00</button>
+                        </div>
+                    </div>
+                    <span id="score-visitante" class="score-num">0</span>
+                </div>
+            </div>
+
+            <div class="team-hud team-visitante">
+                <div class="team-name-row">
+                    <h2 id="lbl-nombre-visitante">VISITANTE</h2>
+                    <span class="team-tag">VISITA</span>
+                </div>
+                <div class="team-meta">
+                    <button id="btn-tm-visitante" class="btn btn-chip">⏱ Minuto</button>
+                    <span id="badge-faltas-visitante" class="pill">Faltas Q: 0</span>
+                    <span id="badge-bonus-visitante" class="pill pill-bonus oculto">BONUS</span>
+                </div>
+            </div>
+        </section>
+
+        <div id="alerta-banner" class="alerta oculto"></div>
+
+        <!-- ZONA CENTRAL: BANCO LOCAL | CANCHA | BANCO VISITANTE -->
+        <section class="court-stage">
+            <aside class="bench-side">
+                <div class="bench-header">
+                    <span>Banco Local</span>
+                    <small>Cambio</small>
+                </div>
+                <div id="banco-local" class="bench-list"></div>
+            </aside>
+
+            <div class="court-wrapper">
+                <div class="court" id="cancha-visual">
+                    <!-- Líneas de cancha FIBA -->
+                    <div class="court-line center-line"></div>
+                    <div class="court-circle center-circle"></div>
+                    <div class="court-key key-left"></div>
+                    <div class="court-key key-right"></div>
+                    <div class="court-arc arc-left"></div>
+                    <div class="court-arc arc-right"></div>
+                    <div class="hoop hoop-left"></div>
+                    <div class="hoop hoop-right"></div>
+
+                    <!-- Contenedores de las 5 camisetas por lado -->
+                    <div class="side-zone side-local" id="cancha-local"></div>
+                    <div class="side-zone side-visitante" id="cancha-visitante"></div>
+                </div>
+            </div>
+
+            <aside class="bench-side">
+                <div class="bench-header">
+                    <span>Banco Visitante</span>
+                    <small>Cambio</small>
+                </div>
+                <div id="banco-visitante" class="bench-list"></div>
+            </aside>
+        </section>
+
+        <!-- BARRA DE ACCIONES Y CONTROLES -->
+        <section class="action-dock">
+            <div class="selection-bar">
+                <div id="jugador-seleccionado-texto" class="selected-label">
+                    Seleccioná una camiseta en cancha para registrar jugadas
+                </div>
+                <button id="btn-confirmar-cambio" class="btn btn-swap oculto">⇄ Confirmar Cambio</button>
+            </div>
+
+            <div class="actions-strip">
+                <div class="action-group">
+                    <button class="btn btn-act act-pts" data-tipo="PUNTOS_1">+1</button>
+                    <button class="btn btn-act act-pts" data-tipo="PUNTOS_2">+2</button>
+                    <button class="btn btn-act act-pts" data-tipo="PUNTOS_3">+3</button>
+                    <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_1">Err 1</button>
+                    <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_2">Err 2</button>
+                    <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_3">Err 3</button>
+                </div>
+
+                <div class="action-group">
+                    <button class="btn btn-act act-foul" data-tipo="FALTA_P">Falta P</button>
+                    <button class="btn btn-act act-foul" data-tipo="FALTA_T">Falta T</button>
+                    <button class="btn btn-act act-foul" data-tipo="FALTA_U">Antidep (U)</button>
+                    <button class="btn btn-act act-foul" data-tipo="FALTA_D">Desc (D)</button>
+                </div>
+
+                <div class="action-group">
+                    <button class="btn btn-act act-stat" data-tipo="REBOTE_OF">REB OF</button>
+                    <button class="btn btn-act act-stat" data-tipo="REBOTE_DEF">REB DEF</button>
+                    <button class="btn btn-act act-stat" data-tipo="ASISTENCIA">AST</button>
+                    <button class="btn btn-act act-stat" data-tipo="ROBO">ROB</button>
+                    <button class="btn btn-act act-stat" data-tipo="TAPA">TAP</button>
+                    <button class="btn btn-act act-stat" data-tipo="PERDIDA">PER</button>
+                </div>
+            </div>
+
+            <div class="match-footer">
+                <button id="btn-deshacer" class="btn btn-undo">↩ Deshacer</button>
+                <div class="match-footer-right">
+                    <button id="btn-avanzar-cuarto" class="btn btn-ghost">Siguiente Cuarto →</button>
+                    <button id="btn-finalizar-partido" class="btn btn-end">Finalizar</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
