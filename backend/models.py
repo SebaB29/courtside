@@ -28,13 +28,17 @@ class Jugador(Base):
     id = Column(Integer, primary_key=True, index=True)
     partido_id = Column(Integer, ForeignKey("partidos.id"))
     equipo = Column(String, nullable=False)  # "LOCAL" o "VISITANTE"
-    numero = Column(String, nullable=False)  # String para soportar "0" y "00"
+    numero = Column(String, nullable=False)
     nombre = Column(String, nullable=False)
     en_cancha = Column(Boolean, default=False)
     descalificado = Column(Boolean, default=False)
 
     partido = relationship("Partido", back_populates="jugadores")
-    eventos = relationship("Evento", back_populates="jugador")
+    eventos = relationship(
+        "Evento",
+        foreign_keys="[Evento.jugador_id]",
+        back_populates="jugador",
+    )
 
 
 class Evento(Base):
@@ -42,17 +46,19 @@ class Evento(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     partido_id = Column(Integer, ForeignKey("partidos.id"))
-    jugador_id = Column(Integer, ForeignKey("jugadores.id"),
-                        nullable=True)  # Nullable para tiempos muertos
+    jugador_id = Column(Integer, ForeignKey("jugadores.id"), nullable=True)
+    jugador_entrante_id = Column(
+        Integer, ForeignKey("jugadores.id"), nullable=True)
     equipo = Column(String, nullable=False)  # "LOCAL" o "VISITANTE"
     cuarto = Column(Integer, nullable=False)
-    reloj = Column(String, default="10:00")  # Ej: "08:45"
+    reloj = Column(String, default="10:00")
 
-    # Tipos: PUNTOS_1, PUNTOS_2, PUNTOS_3, TIRO_ERRADO_1, TIRO_ERRADO_2, TIRO_ERRADO_3,
-    # FALTA_P, FALTA_T, FALTA_U, FALTA_D, REBOTE_OF, REBOTE_DEF, ASISTENCIA, ROBO, TAPA, PERDIDA, TIEMPO_MUERTO
     tipo = Column(String, nullable=False)
-    valor = Column(Integer, default=0)  # 1, 2, 3 para puntos; 0 para el resto
+    valor = Column(Integer, default=0)
     timestamp = Column(DateTime, default=datetime.now)
 
     partido = relationship("Partido", back_populates="eventos")
-    jugador = relationship("Jugador", back_populates="eventos")
+    jugador = relationship("Jugador", foreign_keys=[
+                           jugador_id], back_populates="eventos")
+    jugador_entrante = relationship(
+        "Jugador", foreign_keys=[jugador_entrante_id])

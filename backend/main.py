@@ -69,6 +69,7 @@ class SustitucionInput(BaseModel):
     equipo: str  # "LOCAL" o "VISITANTE"
     sale_jugador_id: int
     entra_jugador_id: int
+    reloj: str = "10:00"
 
 
 class EventoInput(BaseModel):
@@ -76,6 +77,16 @@ class EventoInput(BaseModel):
     tipo: str
     jugador_id: Optional[int] = None
     reloj: str = "10:00"
+
+
+def _revertir_evento_si_aplica(db: Session, evento: Evento):
+    if evento.tipo == "SUSTITUCION" and evento.jugador_id and evento.jugador_entrante_id:
+        sale = db.query(Jugador).filter_by(id=evento.jugador_id).first()
+        entra = db.query(Jugador).filter_by(
+            id=evento.jugador_entrante_id).first()
+        if sale and entra and not sale.descalificado:
+            sale.en_cancha = True
+            entra.en_cancha = False
 
 
 # --- Endpoints ---
@@ -173,10 +184,20 @@ def sustituir_jugador(partido_id: int, data: SustitucionInput, db: Session = Dep
             status_code=400, detail="El jugador entrante está descalificado.")
 
     if not entra.en_cancha:
-        # Si el que sale estaba en cancha, lo sacamos; si ya había salido por 5 faltas, solo metemos al que entra
         if sale.en_cancha:
             sale.en_cancha = False
         entra.en_cancha = True
+
+        db.add(Evento(
+            partido_id=partido.id,
+            jugador_id=sale.id,
+            jugador_entrante_id=entra.id,
+            equipo=equipo,
+            cuarto=partido.cuarto_actual,
+            reloj=data.reloj,
+            tipo="SUSTITUCION",
+            valor=0,
+        ))
 
     db.commit()
     return obtener_resumen_tablero(db, partido)
@@ -259,10 +280,38 @@ def deshacer_ultimo_evento(partido_id: int, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=400, detail="No hay eventos para deshacer.")
 
+    _revertir_evento_si_aplica(db, ultimo)
     jugador_id = ultimo.jugador_id
     es_falta = ultimo.tipo in TIPOS_FALTA
 
     db.delete(ultimo)
+    db.commit()
+
+    if jugador_id and es_falta:
+        jugador = db.query(Jugador).filter_by(id=jugador_id).first()
+        if jugador:
+            evaluar_estado_jugador(db, jugador)
+
+    return obtener_resumen_tablero(db, partido)
+
+
+@app.delete("/api/partidos/{partido_id}/eventos/{evento_id}")
+def eliminar_evento_puntual(partido_id: int, evento_id: int, db: Session = Depends(get_db)):
+    partido = db.query(Partido).filter_by(id=partido_id).first()
+    if not partido:
+        raise HTTPException(status_code=404, detail="Partido no encontrado.")
+
+    evento = db.query(Evento).filter_by(
+        id=evento_id, partido_id=partido_id).first()
+    if not evento:
+        raise HTTPException(
+            status_code=404, detail="Evento no encontrado en este partido.")
+
+    _revertir_evento_si_aplica(db, evento)
+    jugador_id = evento.jugador_id
+    es_falta = evento.tipo in TIPOS_FALTA
+
+    db.delete(evento)
     db.commit()
 
     if jugador_id and es_falta:
@@ -299,29 +348,3 @@ def ver_tablero(partido_id: int, db: Session = Depends(get_db)):
         "quintetos_validos": validar_cinco_en_cancha(db, partido_id),
         **obtener_resumen_tablero(db, partido),
     }
-
-
-@app.delete("/api/partidos/{partido_id}/eventos/{evento_id}")
-def eliminar_evento_puntual(partido_id: int, evento_id: int, db: Session = Depends(get_db)):
-    partido = db.query(Partido).filter_by(id=partido_id).first()
-    if not partido:
-        raise HTTPException(status_code=404, detail="Partido no encontrado.")
-
-    evento = db.query(Evento).filter_by(
-        id=evento_id, partido_id=partido_id).first()
-    if not evento:
-        raise HTTPException(
-            status_code=404, detail="Evento no encontrado en este partido.")
-
-    jugador_id = evento.jugador_id
-    es_falta = evento.tipo in TIPOS_FALTA
-
-    db.delete(evento)
-    db.commit()
-
-    if jugador_id and es_falta:
-        jugador = db.query(Jugador).filter_by(id=jugador_id).first()
-        if jugador:
-            evaluar_estado_jugador(db, jugador)
-
-    return obtener_resumen_tablero(db, partido)

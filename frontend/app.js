@@ -35,6 +35,7 @@ const ETIQUETAS_EVENTO = {
     TAPA: "Tapa",
     PERDIDA: "Pérdida",
     TIEMPO_MUERTO: "Tiempo Muerto",
+    SUSTITUCION: "Cambio",
 };
 
 let estado = {
@@ -328,6 +329,13 @@ $("btn-iniciar-partido").addEventListener("click", async () => {
             titulares_visitante_ids: Array.from(estado.titularesVisitante),
         }),
     });
+
+    if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || "Error al fijar quintetos");
+        return;
+    }
+
     estado.tablero = await res.json();
     estado.jugadorSeleccionadoId = null;
     estado.suplenteSeleccionadoId = null;
@@ -436,7 +444,10 @@ function renderBancoEquipo(equipo, contenedorId) {
         <span class="bench-num">#${j.numero}</span>
         <span class="bench-name" title="${j.nombre}">${apellidoCorto}</span>
       </span>
-      ${renderPuntosFalta(j.faltas, j.descalificado)}
+      <span class="bench-stats">
+        <span class="bench-pts">${j.puntos}p</span>
+        ${renderPuntosFalta(j.faltas, j.descalificado)}
+      </span>
     `;
 
         chip.addEventListener("click", () => {
@@ -471,27 +482,61 @@ function renderEventos() {
 
     const eventos = estado.tablero?.eventos || [];
     if (!eventos.length) {
-        ul.innerHTML = `<li class="event-item"><span class="event-meta">Sin jugadas registradas todavía.</span></li>`;
+        ul.innerHTML = `
+      <li class="event-item">
+        <div class="event-action-col"></div>
+        <div class="event-time-col"></div>
+        <div class="event-info">
+          <span class="event-detail">Sin eventos registrados todavía.</span>
+        </div>
+      </li>
+    `;
         return;
     }
 
     eventos.forEach((ev) => {
+        const esVisita = ev.equipo === "VISITANTE";
         const li = document.createElement("li");
-        li.className = "event-item";
+        li.className = `event-item ${esVisita ? "event-visitante" : "event-local"}`;
 
-        const desc = ETIQUETAS_EVENTO[ev.tipo] || ev.tipo;
-        const info = document.createElement("span");
-        info.innerHTML = `<span class="event-meta">Q${ev.cuarto} · ${ev.reloj}</span><strong>${ev.equipo}</strong> — ${ev.jugador}: <strong>${desc}</strong>`;
+        const actionCol = document.createElement("div");
+        actionCol.className = "event-action-col";
 
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn-del-event";
         btn.textContent = "Quitar";
-        btn.title = "Eliminar solo esta acción";
+        btn.title = "Eliminar solo este evento";
         btn.addEventListener("click", () => eliminarEventoPuntual(ev.id));
+        actionCol.appendChild(btn);
 
+        const timeCol = document.createElement("div");
+        timeCol.className = "event-time-col";
+        timeCol.textContent = `Q${ev.cuarto} · ${ev.reloj}`;
+
+        const desc = ETIQUETAS_EVENTO[ev.tipo] || ev.tipo;
+        let textoJugada = "";
+        if (ev.tipo === "SUSTITUCION") {
+            textoJugada = `<strong>${desc}:</strong> ${ev.jugador}`;
+        } else if (ev.tipo === "TIEMPO_MUERTO") {
+            textoJugada = `<strong>${desc}</strong> (${ev.equipo})`;
+        } else {
+            textoJugada = `${ev.jugador}: <strong>${desc}</strong>`;
+        }
+
+        const info = document.createElement("div");
+        info.className = "event-info";
+
+        const detail = document.createElement("span");
+        detail.className = "event-detail";
+        detail.title = `${ev.jugador} — ${desc}`;
+        detail.innerHTML = textoJugada;
+
+        info.appendChild(detail);
+
+        li.appendChild(actionCol);
+        li.appendChild(timeCol);
         li.appendChild(info);
-        li.appendChild(btn);
         ul.appendChild(li);
     });
 }
@@ -533,6 +578,7 @@ $("btn-confirmar-cambio").addEventListener("click", async () => {
             equipo: sel.equipo,
             sale_jugador_id: sel.id,
             entra_jugador_id: sup.id,
+            reloj: formatearReloj(estado.segundosReloj),
         }),
     });
 
@@ -604,6 +650,8 @@ async function pedirTiempoMuerto(equipo) {
         mostrarAlerta(err.detail);
         return;
     }
+
+    pausarRelojPartido();
 
     const nombreEquipo =
         equipo === "LOCAL" ? estado.tablero.local : estado.tablero.visitante;
@@ -688,3 +736,11 @@ $("btn-nuevo-partido").addEventListener("click", () => {
     $("reloj-display").textContent = formatearReloj(estado.segundosReloj);
     cambiarVista("config");
 });
+
+function pausarRelojPartido() {
+    if (estado.intervaloReloj) {
+        clearInterval(estado.intervaloReloj);
+        estado.intervaloReloj = null;
+        $("btn-reloj-toggle").textContent = "Iniciar";
+    }
+}
