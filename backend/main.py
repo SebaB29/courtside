@@ -1,23 +1,28 @@
+"""Aplicación FastAPI y endpoints REST para la gestión de partidos de básquet."""
+
 from typing import List, Optional
-from fastapi import FastAPI, Depends, HTTPException
+
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from database import engine, Base, get_db
-from models import Partido, Jugador, Evento
+from database import Base, engine, get_db
+from models import Evento, Jugador, Partido
 from rules import (
     TIPOS_FALTA,
-    validar_cinco_en_cancha,
     evaluar_estado_jugador,
-    validar_tiempo_muerto,
     obtener_resumen_tablero,
+    validar_cinco_en_cancha,
+    validar_tiempo_muerto,
 )
 
+# Crea las tablas en SQLite si todavía no existen al iniciar la aplicación.
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Basket Scorer API")
 
+# Permite que el frontend servido desde otro puerto local (ej. 5500) consuma la API.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -32,28 +37,37 @@ VALORES_PUNTOS = {
     "PUNTOS_3": 3,
 }
 
-TIPOS_EVENTO_VALIDOS = set(VALORES_PUNTOS.keys()) | {
-    "TIRO_ERRADO_1",
-    "TIRO_ERRADO_2",
-    "TIRO_ERRADO_3",
-    "REBOTE_OF",
-    "REBOTE_DEF",
-    "ASISTENCIA",
-    "ROBO",
-    "TAPA",
-    "PERDIDA",
-    "TIEMPO_MUERTO",
-} | TIPOS_FALTA
+TIPOS_EVENTO_VALIDOS = (
+    set(VALORES_PUNTOS.keys())
+    | {
+        "TIRO_ERRADO_1",
+        "TIRO_ERRADO_2",
+        "TIRO_ERRADO_3",
+        "REBOTE_OF",
+        "REBOTE_DEF",
+        "ASISTENCIA",
+        "ROBO",
+        "TAPA",
+        "PERDIDA",
+        "TIEMPO_MUERTO",
+    }
+    | TIPOS_FALTA
+)
 
 
 # --- Schemas ---
 
+
 class JugadorInput(BaseModel):
+    """Datos mínimos para registrar un jugador en la carga inicial."""
+
     numero: str
     nombre: str
 
 
 class CrearPartidoInput(BaseModel):
+    """Payload para crear un partido y cargar ambos planteles."""
+
     nombre_local: str
     nombre_visitante: str
     jugadores_local: List[JugadorInput]
@@ -61,11 +75,15 @@ class CrearPartidoInput(BaseModel):
 
 
 class QuintetosInput(BaseModel):
+    """Identificadores de los cinco titulares iniciales por equipo."""
+
     titulares_local_ids: List[int]
     titulares_visitante_ids: List[int]
 
 
 class SustitucionInput(BaseModel):
+    """Datos para realizar un cambio entre un jugador en cancha y un suplente."""
+
     equipo: str  # "LOCAL" o "VISITANTE"
     sale_jugador_id: int
     entra_jugador_id: int
@@ -73,6 +91,8 @@ class SustitucionInput(BaseModel):
 
 
 class EventoInput(BaseModel):
+    """Datos para registrar una jugada, falta, tiempo muerto o estadística."""
+
     equipo: str  # "LOCAL" o "VISITANTE"
     tipo: str
     jugador_id: Optional[int] = None
@@ -80,6 +100,7 @@ class EventoInput(BaseModel):
 
 
 def _revertir_evento_si_aplica(db: Session, evento: Evento):
+    """Revierte efectos en cancha/banco al eliminar o deshacer una sustitución."""
     if evento.tipo == "SUSTITUCION" and evento.jugador_id and evento.jugador_entrante_id:
         sale = db.query(Jugador).filter_by(id=evento.jugador_id).first()
         entra = db.query(Jugador).filter_by(
@@ -91,11 +112,14 @@ def _revertir_evento_si_aplica(db: Session, evento: Evento):
 
 # --- Endpoints ---
 
+
 @app.post("/api/partidos")
 def crear_partido(data: CrearPartidoInput, db: Session = Depends(get_db)):
+    """Crea un partido en estado de configuración con los planteles cargados."""
     if not data.jugadores_local or not data.jugadores_visitante:
         raise HTTPException(
-            status_code=400, detail="Ambos equipos deben tener jugadores.")
+            status_code=400, detail="Ambos equipos deben tener jugadores."
+        )
 
     partido = Partido(
         nombre_local=data.nombre_local.strip(),
@@ -107,24 +131,28 @@ def crear_partido(data: CrearPartidoInput, db: Session = Depends(get_db)):
     db.flush()
 
     for j in data.jugadores_local:
-        db.add(Jugador(
-            partido_id=partido.id,
-            equipo="LOCAL",
-            numero=j.numero.strip(),
-            nombre=j.nombre.strip(),
-            en_cancha=False,
-            descalificado=False,
-        ))
+        db.add(
+            Jugador(
+                partido_id=partido.id,
+                equipo="LOCAL",
+                numero=j.numero.strip(),
+                nombre=j.nombre.strip(),
+                en_cancha=False,
+                descalificado=False,
+            )
+        )
 
     for j in data.jugadores_visitante:
-        db.add(Jugador(
-            partido_id=partido.id,
-            equipo="VISITANTE",
-            numero=j.numero.strip(),
-            nombre=j.nombre.strip(),
-            en_cancha=False,
-            descalificado=False,
-        ))
+        db.add(
+            Jugador(
+                partido_id=partido.id,
+                equipo="VISITANTE",
+                numero=j.numero.strip(),
+                nombre=j.nombre.strip(),
+                en_cancha=False,
+                descalificado=False,
+            )
+        )
 
     db.commit()
     db.refresh(partido)
@@ -132,20 +160,28 @@ def crear_partido(data: CrearPartidoInput, db: Session = Depends(get_db)):
 
 
 @app.post("/api/partidos/{partido_id}/quintetos")
-def fijar_quintetos(partido_id: int, data: QuintetosInput, db: Session = Depends(get_db)):
+def fijar_quintetos(
+    partido_id: int, data: QuintetosInput, db: Session = Depends(get_db)
+):
+    """Asigna los 5 titulares iniciales de cada equipo e inicia el partido."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
 
     if len(data.titulares_local_ids) != 5 or len(data.titulares_visitante_ids) != 5:
         raise HTTPException(
-            status_code=400, detail="Cada equipo debe tener exactamente 5 titulares.")
+            status_code=400, detail="Cada equipo debe tener exactamente 5 titulares."
+        )
 
     jugadores = db.query(Jugador).filter_by(partido_id=partido_id).all()
     ids_validos = {j.id for j in jugadores}
-    if not (set(data.titulares_local_ids).issubset(ids_validos) and set(data.titulares_visitante_ids).issubset(ids_validos)):
+    if not (
+        set(data.titulares_local_ids).issubset(ids_validos)
+        and set(data.titulares_visitante_ids).issubset(ids_validos)
+    ):
         raise HTTPException(
-            status_code=400, detail="Algún jugador no pertenece a este partido.")
+            status_code=400, detail="Algún jugador no pertenece a este partido."
+        )
 
     for j in jugadores:
         if j.descalificado:
@@ -161,7 +197,10 @@ def fijar_quintetos(partido_id: int, data: QuintetosInput, db: Session = Depends
 
 
 @app.post("/api/partidos/{partido_id}/sustituir")
-def sustituir_jugador(partido_id: int, data: SustitucionInput, db: Session = Depends(get_db)):
+def sustituir_jugador(
+    partido_id: int, data: SustitucionInput, db: Session = Depends(get_db)
+):
+    """Realiza un cambio entre jugadores del mismo equipo y registra el evento."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
@@ -170,41 +209,54 @@ def sustituir_jugador(partido_id: int, data: SustitucionInput, db: Session = Dep
     if equipo not in ("LOCAL", "VISITANTE"):
         raise HTTPException(status_code=400, detail="Equipo inválido.")
 
-    sale = db.query(Jugador).filter_by(id=data.sale_jugador_id,
-                                       partido_id=partido_id, equipo=equipo).first()
-    entra = db.query(Jugador).filter_by(id=data.entra_jugador_id,
-                                        partido_id=partido_id, equipo=equipo).first()
+    sale = (
+        db.query(Jugador)
+        .filter_by(id=data.sale_jugador_id, partido_id=partido_id, equipo=equipo)
+        .first()
+    )
+    entra = (
+        db.query(Jugador)
+        .filter_by(id=data.entra_jugador_id, partido_id=partido_id, equipo=equipo)
+        .first()
+    )
 
     if not sale or not entra:
         raise HTTPException(
-            status_code=404, detail="Jugador no encontrado en el equipo.")
+            status_code=404, detail="Jugador no encontrado en el equipo."
+        )
 
     if entra.descalificado:
         raise HTTPException(
-            status_code=400, detail="El jugador entrante está descalificado.")
+            status_code=400, detail="El jugador entrante está descalificado."
+        )
 
     if not entra.en_cancha:
         if sale.en_cancha:
             sale.en_cancha = False
         entra.en_cancha = True
 
-        db.add(Evento(
-            partido_id=partido.id,
-            jugador_id=sale.id,
-            jugador_entrante_id=entra.id,
-            equipo=equipo,
-            cuarto=partido.cuarto_actual,
-            reloj=data.reloj,
-            tipo="SUSTITUCION",
-            valor=0,
-        ))
+        db.add(
+            Evento(
+                partido_id=partido.id,
+                jugador_id=sale.id,
+                jugador_entrante_id=entra.id,
+                equipo=equipo,
+                cuarto=partido.cuarto_actual,
+                reloj=data.reloj,
+                tipo="SUSTITUCION",
+                valor=0,
+            )
+        )
 
     db.commit()
     return obtener_resumen_tablero(db, partido)
 
 
 @app.post("/api/partidos/{partido_id}/eventos")
-def registrar_evento(partido_id: int, data: EventoInput, db: Session = Depends(get_db)):
+def registrar_evento(
+    partido_id: int, data: EventoInput, db: Session = Depends(get_db)
+):
+    """Registra una jugada, falta, estadística o tiempo muerto en el partido."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
@@ -218,7 +270,8 @@ def registrar_evento(partido_id: int, data: EventoInput, db: Session = Depends(g
     tipo = data.tipo.upper()
     if tipo not in TIPOS_EVENTO_VALIDOS:
         raise HTTPException(
-            status_code=400, detail=f"Tipo de evento no soportado: {tipo}")
+            status_code=400, detail=f"Tipo de evento no soportado: {tipo}"
+        )
 
     if tipo == "TIEMPO_MUERTO":
         ok, msg = validar_tiempo_muerto(db, partido, equipo)
@@ -228,18 +281,26 @@ def registrar_evento(partido_id: int, data: EventoInput, db: Session = Depends(g
     else:
         if data.jugador_id is None:
             raise HTTPException(
-                status_code=400, detail="Este evento requiere un jugador_id.")
-        jugador = db.query(Jugador).filter_by(
-            id=data.jugador_id, partido_id=partido_id, equipo=equipo).first()
+                status_code=400, detail="Este evento requiere un jugador_id."
+            )
+        jugador = (
+            db.query(Jugador)
+            .filter_by(id=data.jugador_id, partido_id=partido_id, equipo=equipo)
+            .first()
+        )
         if not jugador:
             raise HTTPException(
-                status_code=404, detail="Jugador no encontrado en ese equipo.")
+                status_code=404, detail="Jugador no encontrado en ese equipo."
+            )
         if jugador.descalificado:
             raise HTTPException(
-                status_code=400, detail="El jugador está descalificado.")
+                status_code=400, detail="El jugador está descalificado."
+            )
         if not jugador.en_cancha:
             raise HTTPException(
-                status_code=400, detail="Solo pueden registrar acciones los jugadores en cancha.")
+                status_code=400,
+                detail="Solo pueden registrar acciones los jugadores en cancha.",
+            )
 
     evento = Evento(
         partido_id=partido.id,
@@ -266,6 +327,7 @@ def registrar_evento(partido_id: int, data: EventoInput, db: Session = Depends(g
 
 @app.post("/api/partidos/{partido_id}/deshacer")
 def deshacer_ultimo_evento(partido_id: int, db: Session = Depends(get_db)):
+    """Elimina el último evento registrado y reevalúa estados afectados."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
@@ -278,7 +340,8 @@ def deshacer_ultimo_evento(partido_id: int, db: Session = Depends(get_db)):
     )
     if not ultimo:
         raise HTTPException(
-            status_code=400, detail="No hay eventos para deshacer.")
+            status_code=400, detail="No hay eventos para deshacer."
+        )
 
     _revertir_evento_si_aplica(db, ultimo)
     jugador_id = ultimo.jugador_id
@@ -296,16 +359,21 @@ def deshacer_ultimo_evento(partido_id: int, db: Session = Depends(get_db)):
 
 
 @app.delete("/api/partidos/{partido_id}/eventos/{evento_id}")
-def eliminar_evento_puntual(partido_id: int, evento_id: int, db: Session = Depends(get_db)):
+def eliminar_evento_puntual(
+    partido_id: int, evento_id: int, db: Session = Depends(get_db)
+):
+    """Elimina un evento específico por su ID sin alterar el resto del historial."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
 
-    evento = db.query(Evento).filter_by(
-        id=evento_id, partido_id=partido_id).first()
+    evento = (
+        db.query(Evento).filter_by(id=evento_id, partido_id=partido_id).first()
+    )
     if not evento:
         raise HTTPException(
-            status_code=404, detail="Evento no encontrado en este partido.")
+            status_code=404, detail="Evento no encontrado en este partido."
+        )
 
     _revertir_evento_si_aplica(db, evento)
     jugador_id = evento.jugador_id
@@ -323,7 +391,10 @@ def eliminar_evento_puntual(partido_id: int, evento_id: int, db: Session = Depen
 
 
 @app.post("/api/partidos/{partido_id}/avanzar-cuarto")
-def avanzar_cuarto(partido_id: int, finalizar: bool = False, db: Session = Depends(get_db)):
+def avanzar_cuarto(
+    partido_id: int, finalizar: bool = False, db: Session = Depends(get_db)
+):
+    """Avanza al siguiente cuarto/tiempo extra o marca el partido como finalizado."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
@@ -340,6 +411,7 @@ def avanzar_cuarto(partido_id: int, finalizar: bool = False, db: Session = Depen
 
 @app.get("/api/partidos/{partido_id}/tablero")
 def ver_tablero(partido_id: int, db: Session = Depends(get_db)):
+    """Devuelve el estado actual del tablero y la validación de quintetos."""
     partido = db.query(Partido).filter_by(id=partido_id).first()
     if not partido:
         raise HTTPException(status_code=404, detail="Partido no encontrado.")

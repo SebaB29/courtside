@@ -1,3 +1,4 @@
+/* Variables de color y temática cálida de parquet/estadio */
 :root {
     --bg: #2b1d12;
     --bg-2: #1c130c;
@@ -40,6 +41,7 @@ body {
     min-height: 100vh;
 }
 
+/* Scrollbar sutil para listas internas */
 ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -62,7 +64,7 @@ body {
     display: none !important;
 }
 
-/* TOPBAR */
+/* Barra superior */
 .topbar {
     height: 56px;
     padding: 0 24px;
@@ -108,7 +110,7 @@ body {
     border-radius: 999px;
 }
 
-/* SETUP & QUINTETOS */
+/* Pantallas de configuración y quintetos iniciales */
 .card-setup {
     max-width: 980px;
     margin: 28px auto;
@@ -279,7 +281,7 @@ input:focus {
     background: rgba(249, 115, 22, 0.16);
 }
 
-/* ARENA */
+/* Contenedor principal del tablero */
 .arena {
     max-width: 1260px;
     margin: 0 auto;
@@ -289,7 +291,7 @@ input:focus {
     gap: 14px;
 }
 
-/* SCOREBOARD HUD */
+/* Marcador superior y reloj */
 .scoreboard-hud {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -356,10 +358,7 @@ input:focus {
     gap: 7px;
 }
 
-.team-visitante .meta-row {
-    justify-content: flex-end;
-}
-
+.team-visitante .meta-row,
 .meta-row-mirror {
     justify-content: flex-end;
 }
@@ -452,7 +451,7 @@ input:focus {
     gap: 6px;
 }
 
-/* ALERTA / TIEMPO MUERTO CON TIMER */
+/* Avisos y contador de tiempo muerto */
 .alerta {
     display: flex;
     align-items: center;
@@ -479,7 +478,7 @@ input:focus {
     font-size: 0.84rem;
 }
 
-/* ZONA CENTRAL: BANCO IZQUIERDO | CANCHA | BANCO DERECHO */
+/* Escenario central: bancos laterales y cancha */
 .court-stage {
     display: grid;
     grid-template-columns: 196px 1fr 196px;
@@ -525,11 +524,11 @@ input:focus {
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 7px 9px;
     border-radius: 10px;
     background: #0f151e;
     border: 1px solid var(--border);
-    font-size: 0.79rem;
+    font-size: 0.77rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.14s ease;
@@ -570,7 +569,21 @@ input:focus {
     flex-shrink: 0;
 }
 
-/* CANCHA DE BÁSQUET */
+.bench-stats {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.bench-pts {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Cancha de madera y líneas */
 .court-wrapper {
     border-radius: 22px;
     padding: 10px;
@@ -689,7 +702,6 @@ input:focus {
     right: 18px;
 }
 
-/* ZONAS DE 5 CAMISETAS */
 .side-zone {
     position: absolute;
     top: 0;
@@ -706,7 +718,7 @@ input:focus {
     right: 0;
 }
 
-/* CAMISETA VISUAL */
+/* Camisetas en cancha */
 .jersey-card {
     display: flex;
     flex-direction: column;
@@ -804,7 +816,7 @@ input:focus {
     background: #ef4444;
 }
 
-/* ACTION DOCK */
+/* Dock inferior: acciones, historial por columnas y cierre del partido */
 .action-dock {
     background: var(--surface);
     border: 1px solid var(--border-strong);
@@ -915,20 +927,6 @@ input:focus {
     padding-right: 10px;
 }
 
-.event-item.event-local {
-    border-left: 4px solid #ef4444;
-    border-color: rgba(239, 68, 68, 0.34);
-    border-left-width: 4px;
-    background: linear-gradient(90deg, rgba(220, 38, 38, 0.24), rgba(127, 29, 29, 0.14) 55%, rgba(239, 68, 68, 0.06));
-}
-
-.event-item.event-visitante {
-    border-right: 4px solid #3b82f6;
-    border-color: rgba(59, 130, 246, 0.36);
-    border-right-width: 4px;
-    background: linear-gradient(270deg, rgba(37, 99, 235, 0.25), rgba(30, 58, 138, 0.15) 55%, rgba(59, 130, 246, 0.06));
-}
-
 .event-time-col {
     flex: 0 0 92px;
     display: flex;
@@ -942,10 +940,26 @@ input:focus {
     opacity: 0.9;
 }
 
+.event-item.event-local {
+    border-color: rgba(239, 68, 68, 0.34);
+    border-left: 4px solid #ef4444;
+    background: linear-gradient(90deg, rgba(220, 38, 38, 0.24), rgba(127, 29, 29, 0.14) 55%, rgba(239, 68, 68, 0.06));
+}
+
+.event-item.event-visitante {
+    border-color: rgba(59, 130, 246, 0.36);
+    border-right: 4px solid #3b82f6;
+    background: linear-gradient(270deg, rgba(37, 99, 235, 0.25), rgba(30, 58, 138, 0.15) 55%, rgba(59, 130, 246, 0.06));
+}
+
 .event-info {
     flex: 1 1 auto;
     min-width: 0;
     line-height: 1.35;
+}
+
+.event-item.event-visitante .event-info {
+    text-align: right;
 }
 
 .event-detail {
@@ -954,30 +968,6 @@ input:focus {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.event-item.event-visitante .event-detail {
-    text-align: right;
-}
-
-.event-item.event-visitante .event-info {
-    text-align: right;
-}
-
-.event-stamp {
-    flex-shrink: 0;
-    color: #cbd5e1;
-    font-size: 0.74rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    opacity: 0.88;
-}
-
-.event-meta {
-    color: #cbd5e1;
-    font-variant-numeric: tabular-nums;
-    margin-right: 6px;
-    opacity: 0.85;
 }
 
 .btn-del-event {
@@ -1011,7 +1001,7 @@ input:focus {
     gap: 8px;
 }
 
-/* BOTONES */
+/* Estilos base y variantes de botones */
 .btn {
     border: none;
     border-radius: 10px;
@@ -1124,6 +1114,7 @@ input:focus {
     color: #fff;
 }
 
+/* Adaptación responsive */
 @media (max-width: 1020px) {
     .court-stage {
         grid-template-columns: 1fr;
@@ -1147,40 +1138,12 @@ input:focus {
         align-items: flex-start;
     }
 
-    .team-visitante .meta-row {
+    .team-visitante .meta-row,
+    .meta-row-mirror {
         justify-content: flex-start;
     }
 
     .court {
         height: 420px;
     }
-}
-
-.bench-chip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 7px 9px;
-    border-radius: 10px;
-    background: #0f151e;
-    border: 1px solid var(--border);
-    font-size: 0.77rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.14s ease;
-}
-
-.bench-stats {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
-}
-
-.bench-pts {
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #cbd5e1;
-    font-variant-numeric: tabular-nums;
 }

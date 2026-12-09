@@ -1,0 +1,11 @@
+services:
+  courtside:
+    build: .
+    container_name: courtside-app
+    ports:
+      - "8000:8000"
+      - "5500:5500"
+    volumes:
+      # Persiste la base SQLite fuera del contenedor
+      - ./backend/data:/app/backend
+    restart: unless-stopped

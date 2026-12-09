@@ -1,6 +1,12 @@
+/**
+ * Lógica de interfaz y consumo de API para CourtSide (mesa de control de básquet).
+ * Coordina configuración de planteles, quintetos iniciales, relojes, cambios y eventos.
+ */
+
 const API_URL = "http://127.0.0.1:8000/api";
 const DURACION_MINUTO_SEG = 60;
 
+// Coordenadas porcentuales de las 5 posiciones por mitad de cancha
 const POSICIONES_LOCAL = [
     { left: "26%", top: "22%" },
     { left: "68%", top: "28%" },
@@ -38,6 +44,7 @@ const ETIQUETAS_EVENTO = {
     SUSTITUCION: "Cambio",
 };
 
+// Estado en memoria de la sesión actual de interfaz
 let estado = {
     partidoId: null,
     tablero: null,
@@ -55,12 +62,23 @@ let estado = {
 
 const $ = (id) => document.getElementById(id);
 
+/** Formatea segundos restantes en formato MM:SS. */
 function formatearReloj(seg) {
     const m = Math.floor(seg / 60).toString().padStart(2, "0");
     const s = (seg % 60).toString().padStart(2, "0");
     return `${m}:${s}`;
 }
 
+/** Pausa el reloj principal del cuarto si está corriendo. */
+function pausarRelojPartido() {
+    if (estado.intervaloReloj) {
+        clearInterval(estado.intervaloReloj);
+        estado.intervaloReloj = null;
+        $("btn-reloj-toggle").textContent = "Iniciar";
+    }
+}
+
+/** Habilita o deshabilita botones de minuto según cupo y temporizador activo. */
 function actualizarEstadoBotonesMinuto() {
     const timerActivo = Boolean(estado.intervaloMinuto);
     const texto = timerActivo
@@ -76,6 +94,7 @@ function actualizarEstadoBotonesMinuto() {
     $("btn-tm-visitante").textContent = texto;
 }
 
+/** Limpia el intervalo de cuenta regresiva de un tiempo muerto en curso. */
 function limpiarTimerMinuto() {
     if (estado.intervaloMinuto) {
         clearInterval(estado.intervaloMinuto);
@@ -85,6 +104,7 @@ function limpiarTimerMinuto() {
     actualizarEstadoBotonesMinuto();
 }
 
+/** Muestra un aviso o inicia la cuenta regresiva de un tiempo muerto (en segundos). */
 function mostrarAlerta(msg, segundosTimer = 0) {
     const el = $("alerta-banner");
     limpiarTimerMinuto();
@@ -121,12 +141,14 @@ function mostrarAlerta(msg, segundosTimer = 0) {
     }
 }
 
+/** Alterna entre las vistas de configuración, quintetos y tablero en vivo. */
 function cambiarVista(vista) {
     $("vista-config").classList.toggle("oculto", vista !== "config");
     $("vista-quintetos").classList.toggle("oculto", vista !== "quintetos");
     $("vista-tablero").classList.toggle("oculto", vista !== "tablero");
 }
 
+/** Renderiza los 5 indicadores visuales de faltas personales del jugador. */
 function renderPuntosFalta(faltas, descalificado) {
     let html = '<span class="foul-dots">';
     for (let i = 1; i <= 5; i++) {
@@ -139,7 +161,9 @@ function renderPuntosFalta(faltas, descalificado) {
     return html;
 }
 
-// --- ALTA DE JUGADORES ---
+// --- ALTA DE PLANTELES ---
+
+/** Renderiza la lista previa de jugadores cargados para un equipo. */
 function renderListaAlta(equipo) {
     const esLocal = equipo === "LOCAL";
     const lista = esLocal ? estado.jugadoresAltaLocal : estado.jugadoresAltaVisitante;
@@ -170,6 +194,7 @@ function renderListaAlta(equipo) {
     });
 }
 
+/** Agrega un jugador con número y nombre a la lista previa del equipo indicado. */
 function agregarJugador(equipo) {
     const esLocal = equipo === "LOCAL";
     const inputNum = $(esLocal ? "num-local" : "num-visitante");
@@ -212,7 +237,7 @@ $("num-visitante").addEventListener("keydown", (e) => {
     if (e.key === "Enter") $("nom-visitante").focus();
 });
 
-// --- DEMO ---
+// Carga rápida de ejemplo para probar el tablero sin tipear planteles
 $("btn-cargar-demo").addEventListener("click", () => {
     $("nombre-local").value = "Obras";
     $("nombre-visitante").value = "Quimsa";
@@ -238,7 +263,8 @@ $("btn-cargar-demo").addEventListener("click", () => {
     renderListaAlta("VISITANTE");
 });
 
-// --- CREAR PARTIDO ---
+// --- CREACIÓN Y QUINTETOS ---
+
 $("btn-crear-partido").addEventListener("click", async () => {
     const nombreLocal = $("nombre-local").value.trim() || "Local";
     const nombreVisitante = $("nombre-visitante").value.trim() || "Visitante";
@@ -274,6 +300,7 @@ $("btn-crear-partido").addEventListener("click", async () => {
     cambiarVista("quintetos");
 });
 
+/** Renderiza la selección de 5 titulares iniciales para ambos equipos. */
 function renderQuintetos() {
     const jugadores = estado.tablero.jugadores;
     const locales = jugadores.filter((j) => j.equipo === "LOCAL");
@@ -343,7 +370,9 @@ $("btn-iniciar-partido").addEventListener("click", async () => {
     cambiarVista("tablero");
 });
 
-// --- RENDER TABLERO ---
+// --- RENDERIZADO DEL TABLERO ---
+
+/** Sincroniza toda la vista del tablero con el último resumen recibido del backend. */
 function renderTablero() {
     const t = estado.tablero;
     if (!t) return;
@@ -380,6 +409,7 @@ function renderTablero() {
     actualizarEstadoBotonesMinuto();
 }
 
+/** Dibuja las 5 camisetas en cancha para el equipo indicado. */
 function renderCanchaEquipo(equipo, contenedorId, coords) {
     const cont = $(contenedorId);
     cont.innerHTML = "";
@@ -423,6 +453,7 @@ function renderCanchaEquipo(equipo, contenedorId, coords) {
     });
 }
 
+/** Dibuja los suplentes en el banco con sus puntos y faltas acumuladas. */
 function renderBancoEquipo(equipo, contenedorId) {
     const cont = $(contenedorId);
     cont.innerHTML = "";
@@ -461,6 +492,7 @@ function renderBancoEquipo(equipo, contenedorId) {
     });
 }
 
+/** Elimina un único evento por ID en el backend y actualiza el tablero. */
 async function eliminarEventoPuntual(eventoId) {
     const res = await fetch(`${API_URL}/partidos/${estado.partidoId}/eventos/${eventoId}`, {
         method: "DELETE",
@@ -475,6 +507,7 @@ async function eliminarEventoPuntual(eventoId) {
     renderTablero();
 }
 
+/** Renderiza el historial de eventos con columnas de acción, tiempo y detalle. */
 function renderEventos() {
     const ul = $("lista-eventos");
     if (!ul) return;
@@ -541,6 +574,7 @@ function renderEventos() {
     });
 }
 
+/** Actualiza el mensaje de selección actual y muestra o esconde el botón de cambio. */
 function actualizarBarraSeleccion() {
     const sel = estado.tablero?.jugadores.find((j) => j.id === estado.jugadorSeleccionadoId);
     const sup = estado.tablero?.jugadores.find((j) => j.id === estado.suplenteSeleccionadoId);
@@ -565,7 +599,8 @@ function actualizarBarraSeleccion() {
     }
 }
 
-// --- SUSTITUCIÓN ---
+// --- ACCIONES EN VIVO ---
+
 $("btn-confirmar-cambio").addEventListener("click", async () => {
     const sel = estado.tablero.jugadores.find((j) => j.id === estado.jugadorSeleccionadoId);
     const sup = estado.tablero.jugadores.find((j) => j.id === estado.suplenteSeleccionadoId);
@@ -595,7 +630,6 @@ $("btn-confirmar-cambio").addEventListener("click", async () => {
     renderTablero();
 });
 
-// --- EVENTOS DE JUGADOR ---
 document.querySelectorAll(".btn-act").forEach((btn) => {
     btn.addEventListener("click", async () => {
         const tipo = btn.dataset.tipo;
@@ -629,7 +663,7 @@ document.querySelectorAll(".btn-act").forEach((btn) => {
     });
 });
 
-// --- TIEMPOS MUERTOS ---
+/** Solicita un tiempo muerto, frena el reloj del partido y arranca el contador de 60s. */
 async function pedirTiempoMuerto(equipo) {
     if (estado.intervaloMinuto) {
         return;
@@ -667,7 +701,6 @@ async function pedirTiempoMuerto(equipo) {
 $("btn-tm-local").addEventListener("click", () => pedirTiempoMuerto("LOCAL"));
 $("btn-tm-visitante").addEventListener("click", () => pedirTiempoMuerto("VISITANTE"));
 
-// --- DESHACER / CUARTO / FINALIZAR ---
 $("btn-deshacer").addEventListener("click", async () => {
     const res = await fetch(`${API_URL}/partidos/${estado.partidoId}/deshacer`, { method: "POST" });
     if (!res.ok) {
@@ -691,18 +724,15 @@ $("btn-avanzar-cuarto").addEventListener("click", async () => {
 $("btn-finalizar-partido").addEventListener("click", async () => {
     const res = await fetch(`${API_URL}/partidos/${estado.partidoId}/avanzar-cuarto?finalizar=true`, { method: "POST" });
     estado.tablero = await res.json();
-    clearInterval(estado.intervaloReloj);
-    estado.intervaloReloj = null;
-    $("btn-reloj-toggle").textContent = "Iniciar";
+    pausarRelojPartido();
     renderTablero();
 });
 
-// --- RELOJ ---
+// --- RELOJ DEL CUARTO ---
+
 $("btn-reloj-toggle").addEventListener("click", () => {
     if (estado.intervaloReloj) {
-        clearInterval(estado.intervaloReloj);
-        estado.intervaloReloj = null;
-        $("btn-reloj-toggle").textContent = "Iniciar";
+        pausarRelojPartido();
     } else {
         $("btn-reloj-toggle").textContent = "Pausar";
         estado.intervaloReloj = setInterval(() => {
@@ -710,37 +740,23 @@ $("btn-reloj-toggle").addEventListener("click", () => {
                 estado.segundosReloj -= 1;
                 $("reloj-display").textContent = formatearReloj(estado.segundosReloj);
             } else {
-                clearInterval(estado.intervaloReloj);
-                estado.intervaloReloj = null;
-                $("btn-reloj-toggle").textContent = "Iniciar";
+                pausarRelojPartido();
             }
         }, 1000);
     }
 });
 
 $("btn-reloj-reset").addEventListener("click", () => {
-    clearInterval(estado.intervaloReloj);
-    estado.intervaloReloj = null;
-    $("btn-reloj-toggle").textContent = "Iniciar";
+    pausarRelojPartido();
     estado.segundosReloj = estado.tablero?.cuarto > 4 ? 300 : 600;
     $("reloj-display").textContent = formatearReloj(estado.segundosReloj);
 });
 
 $("btn-nuevo-partido").addEventListener("click", () => {
-    clearInterval(estado.intervaloReloj);
-    estado.intervaloReloj = null;
+    pausarRelojPartido();
     limpiarTimerMinuto();
     mostrarAlerta(null);
-    $("btn-reloj-toggle").textContent = "Iniciar";
     estado.segundosReloj = 600;
     $("reloj-display").textContent = formatearReloj(estado.segundosReloj);
     cambiarVista("config");
 });
-
-function pausarRelojPartido() {
-    if (estado.intervaloReloj) {
-        clearInterval(estado.intervaloReloj);
-        estado.intervaloReloj = null;
-        $("btn-reloj-toggle").textContent = "Iniciar";
-    }
-}

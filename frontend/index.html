@@ -13,6 +13,7 @@
 </head>
 
 <body>
+    <!-- Barra superior fija con marca y acceso a crear un nuevo partido -->
     <header class="topbar">
         <div class="brand">
             <span class="brand-dot"></span>
@@ -24,7 +25,7 @@
         </div>
     </header>
 
-    <!-- VISTA 1: CONFIGURACIÓN -->
+    <!-- VISTA 1: Carga de nombres de equipos y planteles de jugadores -->
     <section id="vista-config" class="card-setup">
         <div class="setup-top">
             <div>
@@ -35,7 +36,7 @@
         </div>
 
         <div class="setup-grid">
-            <!-- LOCAL -->
+            <!-- Plantel del equipo local -->
             <div class="setup-col">
                 <label class="field-label">Equipo Local
                     <input id="nombre-local" type="text" placeholder="Ej: Obras" />
@@ -52,7 +53,7 @@
                 <ul id="lista-alta-local" class="roster-list"></ul>
             </div>
 
-            <!-- VISITANTE -->
+            <!-- Plantel del equipo visitante -->
             <div class="setup-col">
                 <label class="field-label">Equipo Visitante
                     <input id="nombre-visitante" type="text" placeholder="Ej: Quimsa" />
@@ -75,7 +76,7 @@
         </div>
     </section>
 
-    <!-- VISTA 2: SELECCIÓN DE 5 TITULARES -->
+    <!-- VISTA 2: Selección de 5 titulares iniciales por equipo -->
     <section id="vista-quintetos" class="card-setup oculto">
         <h2>Quintetos Iniciales</h2>
         <p class="muted">Elegí exactamente 5 jugadores por equipo para saltar a la cancha.</p>
@@ -96,9 +97,9 @@
         </div>
     </section>
 
-    <!-- VISTA 3: CANCHA Y TABLERO MODERNO -->
+    <!-- VISTA 3: Tablero en vivo, bancos, cancha interactiva y controles -->
     <main id="vista-tablero" class="arena oculto">
-        <!-- HUD SUPERIOR: MARCADOR, CUARTO Y RELOJ -->
+        <!-- HUD superior: faltas/bonus, minutos disponibles, marcador y reloj del cuarto -->
         <section class="scoreboard-hud">
             <div class="team-hud team-local">
                 <div class="team-name-row">
@@ -133,6 +134,7 @@
                 </div>
             </div>
 
+            <!-- HUD del visitante dispuesto en espejo respecto al centro -->
             <div class="team-hud team-visitante">
                 <div class="team-name-row">
                     <h2 id="lbl-nombre-visitante">VISITANTE</h2>
@@ -152,9 +154,10 @@
             </div>
         </section>
 
+        <!-- Banner de avisos o cuenta regresiva de tiempo muerto -->
         <div id="alerta-banner" class="alerta oculto"></div>
 
-        <!-- ZONA CENTRAL: BANCO LOCAL | CANCHA | BANCO VISITANTE -->
+        <!-- Zona central: banco local, cancha gráfica con camisetas y banco visitante -->
         <section class="court-stage">
             <aside class="bench-side">
                 <div class="bench-header">
@@ -166,7 +169,7 @@
 
             <div class="court-wrapper">
                 <div class="court" id="cancha-visual">
-                    <!-- Líneas de cancha FIBA -->
+                    <!-- Demarcaciones de la cancha -->
                     <div class="court-line center-line"></div>
                     <div class="court-circle center-circle"></div>
                     <div class="court-key key-left"></div>
@@ -176,7 +179,7 @@
                     <div class="hoop hoop-left"></div>
                     <div class="hoop hoop-right"></div>
 
-                    <!-- Contenedores de las 5 camisetas por lado -->
+                    <!-- Contenedores de camisetas en cancha por equipo -->
                     <div class="side-zone side-local" id="cancha-local"></div>
                     <div class="side-zone side-visitante" id="cancha-visitante"></div>
                 </div>
@@ -191,7 +194,7 @@
             </aside>
         </section>
 
-        <!-- BARRA DE ACCIONES Y CONTROLES -->
+        <!-- Panel inferior: selección/cambios, botones de jugada, historial y control de partido -->
         <section class="action-dock">
             <div class="selection-bar">
                 <div id="jugador-seleccionado-texto" class="selected-label">

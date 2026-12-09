@@ -1,15 +1,25 @@
-from sqlalchemy.orm import Session
-from models import Partido, Jugador, Evento
+"""Reglas de juego y cálculo del estado del tablero de básquet."""
 
+from sqlalchemy.orm import Session
+
+from models import Evento, Jugador, Partido
+
+# Tipos de eventos computables como falta individual y de equipo.
 TIPOS_FALTA = {"FALTA_P", "FALTA_T", "FALTA_U", "FALTA_D"}
 
 
 def validar_cinco_en_cancha(db: Session, partido_id: int) -> dict:
-    """Verifica que ambos equipos tengan exactamente 5 jugadores en cancha."""
-    local_cancha = db.query(Jugador).filter_by(
-        partido_id=partido_id, equipo="LOCAL", en_cancha=True).count()
-    visita_cancha = db.query(Jugador).filter_by(
-        partido_id=partido_id, equipo="VISITANTE", en_cancha=True).count()
+    """Verifica que ambos equipos tengan exactamente cinco jugadores en cancha."""
+    local_cancha = (
+        db.query(Jugador)
+        .filter_by(partido_id=partido_id, equipo="LOCAL", en_cancha=True)
+        .count()
+    )
+    visita_cancha = (
+        db.query(Jugador)
+        .filter_by(partido_id=partido_id, equipo="VISITANTE", en_cancha=True)
+        .count()
+    )
 
     return {
         "valido": local_cancha == 5 and visita_cancha == 5,
@@ -19,11 +29,20 @@ def validar_cinco_en_cancha(db: Session, partido_id: int) -> dict:
 
 
 def evaluar_estado_jugador(db: Session, jugador: Jugador):
-    """Calcula faltas totales y determina si queda descalificado (5 faltas o 2 T/U)."""
-    eventos_falta = db.query(Evento).filter(
-        Evento.jugador_id == jugador.id,
-        Evento.tipo.in_(TIPOS_FALTA),
-    ).all()
+    """Evalúa si un jugador queda descalificado o recupera su habilitación.
+
+    Aplica descalificación por 5 faltas totales, 2 técnicas, 2 antideportivas
+    o 1 falta descalificante; si se elimina una falta y ya no cumple ninguna
+    condición de salida, revierte el estado descalificado.
+    """
+    eventos_falta = (
+        db.query(Evento)
+        .filter(
+            Evento.jugador_id == jugador.id,
+            Evento.tipo.in_(TIPOS_FALTA),
+        )
+        .all()
+    )
 
     total_faltas = len(eventos_falta)
     tecnicas = sum(1 for e in eventos_falta if e.tipo == "FALTA_T")
@@ -44,48 +63,76 @@ def evaluar_estado_jugador(db: Session, jugador: Jugador):
 
 
 def tiempos_muertos_restantes(db: Session, partido: Partido, equipo: str) -> int:
-    """Regla FIBA: 2 en 1ra mitad (Q1-Q2), 3 en 2da mitad (Q3-Q4), 1 por tiempo extra."""
+    """Calcula los tiempos muertos disponibles según criterio FIBA.
+
+    Topes considerados: 2 en primera mitad (Q1-Q2), 3 en segunda mitad
+    (Q3-Q4) y 1 por tiempo extra (cuarto > 4).
+    """
     cuarto = partido.cuarto_actual
     if cuarto in (1, 2):
         limite = 2
-        usados = db.query(Evento).filter(
-            Evento.partido_id == partido.id,
-            Evento.equipo == equipo,
-            Evento.tipo == "TIEMPO_MUERTO",
-            Evento.cuarto.in_([1, 2]),
-        ).count()
+        usados = (
+            db.query(Evento)
+            .filter(
+                Evento.partido_id == partido.id,
+                Evento.equipo == equipo,
+                Evento.tipo == "TIEMPO_MUERTO",
+                Evento.cuarto.in_([1, 2]),
+            )
+            .count()
+        )
     elif cuarto in (3, 4):
         limite = 3
-        usados = db.query(Evento).filter(
-            Evento.partido_id == partido.id,
-            Evento.equipo == equipo,
-            Evento.tipo == "TIEMPO_MUERTO",
-            Evento.cuarto.in_([3, 4]),
-        ).count()
+        usados = (
+            db.query(Evento)
+            .filter(
+                Evento.partido_id == partido.id,
+                Evento.equipo == equipo,
+                Evento.tipo == "TIEMPO_MUERTO",
+                Evento.cuarto.in_([3, 4]),
+            )
+            .count()
+        )
     else:
         limite = 1
-        usados = db.query(Evento).filter(
-            Evento.partido_id == partido.id,
-            Evento.equipo == equipo,
-            Evento.tipo == "TIEMPO_MUERTO",
-            Evento.cuarto == cuarto,
-        ).count()
+        usados = (
+            db.query(Evento)
+            .filter(
+                Evento.partido_id == partido.id,
+                Evento.equipo == equipo,
+                Evento.tipo == "TIEMPO_MUERTO",
+                Evento.cuarto == cuarto,
+            )
+            .count()
+        )
 
     return max(0, limite - usados)
 
 
 def validar_tiempo_muerto(db: Session, partido: Partido, equipo: str) -> tuple[bool, str]:
+    """Valida si el equipo puede solicitar un tiempo muerto en el cuarto actual."""
     restantes = tiempos_muertos_restantes(db, partido, equipo)
     if restantes <= 0:
-        return False, "No quedan tiempos muertos disponibles para este equipo en esta etapa."
+        return (
+            False,
+            "No quedan tiempos muertos disponibles para este equipo en esta etapa.",
+        )
     return True, "OK"
 
 
 def _formatear_jugador_evento(ev: Evento, stats_jugadores: dict) -> str:
-    if ev.tipo == "SUSTITUCION" and ev.jugador_id in stats_jugadores and ev.jugador_entrante_id in stats_jugadores:
+    """Formatea la descripción del actor principal del evento para el historial."""
+    if (
+        ev.tipo == "SUSTITUCION"
+        and ev.jugador_id in stats_jugadores
+        and ev.jugador_entrante_id in stats_jugadores
+    ):
         sale = stats_jugadores[ev.jugador_id]
         entra = stats_jugadores[ev.jugador_entrante_id]
-        return f"Sale #{sale['numero']} {sale['nombre']} → Entra #{entra['numero']} {entra['nombre']}"
+        return (
+            f"Sale #{sale['numero']} {sale['nombre']} "
+            f"→ Entra #{entra['numero']} {entra['nombre']}"
+        )
     if ev.jugador_id in stats_jugadores:
         j = stats_jugadores[ev.jugador_id]
         return f"#{j['numero']} {j['nombre']}"
@@ -93,7 +140,11 @@ def _formatear_jugador_evento(ev: Evento, stats_jugadores: dict) -> str:
 
 
 def obtener_resumen_tablero(db: Session, partido: Partido) -> dict:
-    """Construye todo el estado en vivo del partido para el frontend."""
+    """Reconstruye marcador, faltas, bonus, estadísticas y eventos del partido.
+
+    Recorre los eventos en orden cronológico ascendente para acumular
+    totales de forma determinista y devuelve los últimos 25 para el historial.
+    """
     eventos = (
         db.query(Evento)
         .filter_by(partido_id=partido.id)
@@ -103,8 +154,12 @@ def obtener_resumen_tablero(db: Session, partido: Partido) -> dict:
     jugadores = db.query(Jugador).filter_by(partido_id=partido.id).all()
 
     puntos = {"LOCAL": 0, "VISITANTE": 0}
-    cuartos_faltas = [4, partido.cuarto_actual] if partido.cuarto_actual >= 4 else [
-        partido.cuarto_actual]
+    # En Q4 o tiempo extra se consideran las faltas del cuarto actual; si no, del cuarto en curso.
+    cuartos_faltas = (
+        [4, partido.cuarto_actual]
+        if partido.cuarto_actual >= 4
+        else [partido.cuarto_actual]
+    )
     faltas_equipo_cuarto = {"LOCAL": 0, "VISITANTE": 0}
 
     stats_jugadores = {
@@ -159,8 +214,14 @@ def obtener_resumen_tablero(db: Session, partido: Partido) -> dict:
         "estado": partido.estado,
         "marcador": puntos,
         "faltas_equipo": {
-            "LOCAL": {"cantidad": faltas_equipo_cuarto["LOCAL"], "bonus": faltas_equipo_cuarto["LOCAL"] >= 5},
-            "VISITANTE": {"cantidad": faltas_equipo_cuarto["VISITANTE"], "bonus": faltas_equipo_cuarto["VISITANTE"] >= 5},
+            "LOCAL": {
+                "cantidad": faltas_equipo_cuarto["LOCAL"],
+                "bonus": faltas_equipo_cuarto["LOCAL"] >= 5,
+            },
+            "VISITANTE": {
+                "cantidad": faltas_equipo_cuarto["VISITANTE"],
+                "bonus": faltas_equipo_cuarto["VISITANTE"] >= 5,
+            },
         },
         "tiempos_muertos": {
             "LOCAL": tiempos_muertos_restantes(db, partido, "LOCAL"),
