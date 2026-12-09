@@ -299,3 +299,29 @@ def ver_tablero(partido_id: int, db: Session = Depends(get_db)):
         "quintetos_validos": validar_cinco_en_cancha(db, partido_id),
         **obtener_resumen_tablero(db, partido),
     }
+
+
+@app.delete("/api/partidos/{partido_id}/eventos/{evento_id}")
+def eliminar_evento_puntual(partido_id: int, evento_id: int, db: Session = Depends(get_db)):
+    partido = db.query(Partido).filter_by(id=partido_id).first()
+    if not partido:
+        raise HTTPException(status_code=404, detail="Partido no encontrado.")
+
+    evento = db.query(Evento).filter_by(
+        id=evento_id, partido_id=partido_id).first()
+    if not evento:
+        raise HTTPException(
+            status_code=404, detail="Evento no encontrado en este partido.")
+
+    jugador_id = evento.jugador_id
+    es_falta = evento.tipo in TIPOS_FALTA
+
+    db.delete(evento)
+    db.commit()
+
+    if jugador_id and es_falta:
+        jugador = db.query(Jugador).filter_by(id=jugador_id).first()
+        if jugador:
+            evaluar_estado_jugador(db, jugador)
+
+    return obtener_resumen_tablero(db, partido)

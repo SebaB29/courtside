@@ -1,13 +1,12 @@
 const API_URL = "http://127.0.0.1:8000/api";
 const DURACION_MINUTO_SEG = 60;
 
-// Distribuidos con aire dentro de cada mitad (0%..100% del side-zone)
 const POSICIONES_LOCAL = [
-    { left: "26%", top: "22%" }, // Ala superior
-    { left: "68%", top: "28%" }, // Perímetro superior
-    { left: "34%", top: "52%" }, // Pintura / Poste
-    { left: "68%", top: "74%" }, // Perímetro inferior
-    { left: "26%", top: "80%" }, // Ala inferior
+    { left: "26%", top: "22%" },
+    { left: "68%", top: "28%" },
+    { left: "34%", top: "52%" },
+    { left: "68%", top: "74%" },
+    { left: "26%", top: "80%" },
 ];
 
 const POSICIONES_VISITANTE = [
@@ -17,6 +16,26 @@ const POSICIONES_VISITANTE = [
     { left: "32%", top: "74%" },
     { left: "74%", top: "80%" },
 ];
+
+const ETIQUETAS_EVENTO = {
+    PUNTOS_1: "+1 Libre",
+    PUNTOS_2: "+2 Doble",
+    PUNTOS_3: "+3 Triple",
+    TIRO_ERRADO_1: "Erró 1",
+    TIRO_ERRADO_2: "Erró 2",
+    TIRO_ERRADO_3: "Erró 3",
+    FALTA_P: "Falta P",
+    FALTA_T: "Falta T",
+    FALTA_U: "Antidep (U)",
+    FALTA_D: "Desc (D)",
+    REBOTE_OF: "Rebote OF",
+    REBOTE_DEF: "Rebote DEF",
+    ASISTENCIA: "Asistencia",
+    ROBO: "Robo",
+    TAPA: "Tapa",
+    PERDIDA: "Pérdida",
+    TIEMPO_MUERTO: "Tiempo Muerto",
+};
 
 let estado = {
     partidoId: null,
@@ -119,7 +138,7 @@ function renderPuntosFalta(faltas, descalificado) {
     return html;
 }
 
-// --- ALTA DE JUGADORES (NÚMERO Y NOMBRE POR SEPARADO) ---
+// --- ALTA DE JUGADORES ---
 function renderListaAlta(equipo) {
     const esLocal = equipo === "LOCAL";
     const lista = esLocal ? estado.jugadoresAltaLocal : estado.jugadoresAltaVisitante;
@@ -259,8 +278,8 @@ function renderQuintetos() {
     const locales = jugadores.filter((j) => j.equipo === "LOCAL");
     const visitantes = jugadores.filter((j) => j.equipo === "VISITANTE");
 
-    $("titulo-quinteto-local").firstChild.textContent = `${estado.tablero.local} `;
-    $("titulo-quinteto-visitante").firstChild.textContent = `${estado.tablero.visitante} `;
+    $("titulo-quinteto-local").firstChild.textContent = `${estado.tablero.local} (`;
+    $("titulo-quinteto-visitante").firstChild.textContent = `${estado.tablero.visitante} (`;
 
     const pintarLista = (contenedorId, lista, setTitulares, countId) => {
         const cont = $(contenedorId);
@@ -348,6 +367,7 @@ function renderTablero() {
     renderCanchaEquipo("VISITANTE", "cancha-visitante", POSICIONES_VISITANTE);
     renderBancoEquipo("LOCAL", "banco-local");
     renderBancoEquipo("VISITANTE", "banco-visitante");
+    renderEventos();
     actualizarBarraSeleccion();
     actualizarEstadoBotonesMinuto();
 }
@@ -427,6 +447,52 @@ function renderBancoEquipo(equipo, contenedorId) {
         });
 
         cont.appendChild(chip);
+    });
+}
+
+async function eliminarEventoPuntual(eventoId) {
+    const res = await fetch(`${API_URL}/partidos/${estado.partidoId}/eventos/${eventoId}`, {
+        method: "DELETE",
+    });
+    if (!res.ok) {
+        const err = await res.json();
+        mostrarAlerta(err.detail);
+        return;
+    }
+    mostrarAlerta(null);
+    estado.tablero = await res.json();
+    renderTablero();
+}
+
+function renderEventos() {
+    const ul = $("lista-eventos");
+    if (!ul) return;
+    ul.innerHTML = "";
+
+    const eventos = estado.tablero?.eventos || [];
+    if (!eventos.length) {
+        ul.innerHTML = `<li class="event-item"><span class="event-meta">Sin jugadas registradas todavía.</span></li>`;
+        return;
+    }
+
+    eventos.forEach((ev) => {
+        const li = document.createElement("li");
+        li.className = "event-item";
+
+        const desc = ETIQUETAS_EVENTO[ev.tipo] || ev.tipo;
+        const info = document.createElement("span");
+        info.innerHTML = `<span class="event-meta">Q${ev.cuarto} · ${ev.reloj}</span><strong>${ev.equipo}</strong> — ${ev.jugador}: <strong>${desc}</strong>`;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-del-event";
+        btn.textContent = "Quitar";
+        btn.title = "Eliminar solo esta acción";
+        btn.addEventListener("click", () => eliminarEventoPuntual(ev.id));
+
+        li.appendChild(info);
+        li.appendChild(btn);
+        ul.appendChild(li);
     });
 }
 

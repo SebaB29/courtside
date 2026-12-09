@@ -83,7 +83,12 @@ def validar_tiempo_muerto(db: Session, partido: Partido, equipo: str) -> tuple[b
 
 def obtener_resumen_tablero(db: Session, partido: Partido) -> dict:
     """Construye todo el estado en vivo del partido para el frontend."""
-    eventos = db.query(Evento).filter_by(partido_id=partido.id).all()
+    eventos = (
+        db.query(Evento)
+        .filter_by(partido_id=partido.id)
+        .order_by(Evento.id.desc())
+        .all()
+    )
     jugadores = db.query(Jugador).filter_by(partido_id=partido.id).all()
 
     puntos = {"LOCAL": 0, "VISITANTE": 0}
@@ -151,6 +156,23 @@ def obtener_resumen_tablero(db: Session, partido: Partido) -> dict:
             "LOCAL": tiempos_muertos_restantes(db, partido, "LOCAL"),
             "VISITANTE": tiempos_muertos_restantes(db, partido, "VISITANTE"),
         },
+        "eventos": [
+            {
+                "id": ev.id,
+                "equipo": ev.equipo,
+                "jugador_id": ev.jugador_id,
+                "jugador": (
+                    f"#{stats_jugadores[ev.jugador_id]['numero']} {stats_jugadores[ev.jugador_id]['nombre']}"
+                    if ev.jugador_id in stats_jugadores
+                    else "Equipo"
+                ),
+                "cuarto": ev.cuarto,
+                "reloj": ev.reloj,
+                "tipo": ev.tipo,
+                "valor": ev.valor,
+            }
+            for ev in eventos[:20]
+        ],
     }
 
 

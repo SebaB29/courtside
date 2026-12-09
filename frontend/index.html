@@ -5,6 +5,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CourtSide — Mesa de Control de Básquet</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap"
+        rel="stylesheet" />
     <link rel="stylesheet" href="style.css" />
 </head>
 
@@ -13,6 +17,7 @@
         <div class="brand">
             <span class="brand-dot"></span>
             <h1>COURTSIDE</h1>
+            <span class="brand-tag">PRO SCORER</span>
         </div>
         <div class="topbar-actions">
             <button id="btn-nuevo-partido" class="btn btn-ghost">Nuevo Partido</button>
@@ -95,7 +100,6 @@
     <main id="vista-tablero" class="arena oculto">
         <!-- HUD SUPERIOR: MARCADOR, CUARTO Y RELOJ -->
         <section class="scoreboard-hud">
-            <!-- HUD SUPERIOR EQUIPO LOCAL -->
             <div class="team-hud team-local">
                 <div class="team-name-row">
                     <span class="team-tag">LOCAL</span>
@@ -114,10 +118,9 @@
                 </div>
             </div>
 
-            <!-- HUD SUPERIOR CENTRAL: MARCADOR, CUARTO Y RELOJ -->
             <div class="center-hud">
                 <div class="scores">
-                    <span id="score-local" class="score-num">0</span>
+                    <span id="score-local" class="score-num score-local">0</span>
                     <div class="clock-box">
                         <span id="lbl-cuarto" class="quarter-label">Q1</span>
                         <span id="reloj-display" class="clock-time">10:00</span>
@@ -126,11 +129,10 @@
                             <button id="btn-reloj-reset" class="btn btn-clock-ghost">10:00</button>
                         </div>
                     </div>
-                    <span id="score-visitante" class="score-num">0</span>
+                    <span id="score-visitante" class="score-num score-vis">0</span>
                 </div>
             </div>
 
-            <!-- HUD SUPERIOR EQUIPO VISITANTE -->
             <div class="team-hud team-visitante">
                 <div class="team-name-row">
                     <h2 id="lbl-nombre-visitante">VISITANTE</h2>
@@ -138,13 +140,13 @@
                 </div>
                 <div class="team-meta">
                     <div class="meta-row">
+                        <span id="badge-faltas-visitante" class="pill">Faltas Q: 0</span>
                         <span id="badge-bonus-visitante" class="pill pill-bonus-indicator"
                             title="5 faltas de equipo en el cuarto">🚧 BONUS</span>
-                        <span id="badge-faltas-visitante" class="pill">Faltas Q: 0</span>
                     </div>
                     <div class="meta-row">
-                        <span id="tm-restantes-visitante" class="tm-count">Disp: 2</span>
                         <button id="btn-tm-visitante" class="btn btn-chip">⏱ Minuto</button>
+                        <span id="tm-restantes-visitante" class="tm-count">Disp: 2</span>
                     </div>
                 </div>
             </div>
@@ -200,29 +202,46 @@
 
             <div class="actions-strip">
                 <div class="action-group">
-                    <button class="btn btn-act act-pts" data-tipo="PUNTOS_1">+1</button>
-                    <button class="btn btn-act act-pts" data-tipo="PUNTOS_2">+2</button>
-                    <button class="btn btn-act act-pts" data-tipo="PUNTOS_3">+3</button>
-                    <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_1">Err 1</button>
-                    <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_2">Err 2</button>
-                    <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_3">Err 3</button>
+                    <span class="group-title">Tiro / Puntos</span>
+                    <div class="group-btns">
+                        <button class="btn btn-act act-pts" data-tipo="PUNTOS_1">+1</button>
+                        <button class="btn btn-act act-pts" data-tipo="PUNTOS_2">+2</button>
+                        <button class="btn btn-act act-pts" data-tipo="PUNTOS_3">+3</button>
+                        <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_1">Err 1</button>
+                        <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_2">Err 2</button>
+                        <button class="btn btn-act act-err" data-tipo="TIRO_ERRADO_3">Err 3</button>
+                    </div>
                 </div>
 
                 <div class="action-group">
-                    <button class="btn btn-act act-foul" data-tipo="FALTA_P">Falta P</button>
-                    <button class="btn btn-act act-foul" data-tipo="FALTA_T">Falta T</button>
-                    <button class="btn btn-act act-foul" data-tipo="FALTA_U">Antidep (U)</button>
-                    <button class="btn btn-act act-foul" data-tipo="FALTA_D">Desc (D)</button>
+                    <span class="group-title">Faltas</span>
+                    <div class="group-btns">
+                        <button class="btn btn-act act-foul" data-tipo="FALTA_P">Falta P</button>
+                        <button class="btn btn-act act-foul" data-tipo="FALTA_T">Falta T</button>
+                        <button class="btn btn-act act-foul" data-tipo="FALTA_U">Antidep (U)</button>
+                        <button class="btn btn-act act-foul" data-tipo="FALTA_D">Desc (D)</button>
+                    </div>
                 </div>
 
                 <div class="action-group">
-                    <button class="btn btn-act act-stat" data-tipo="REBOTE_OF">REB OF</button>
-                    <button class="btn btn-act act-stat" data-tipo="REBOTE_DEF">REB DEF</button>
-                    <button class="btn btn-act act-stat" data-tipo="ASISTENCIA">AST</button>
-                    <button class="btn btn-act act-stat" data-tipo="ROBO">ROB</button>
-                    <button class="btn btn-act act-stat" data-tipo="TAPA">TAP</button>
-                    <button class="btn btn-act act-stat" data-tipo="PERDIDA">PER</button>
+                    <span class="group-title">Estadísticas</span>
+                    <div class="group-btns">
+                        <button class="btn btn-act act-stat" data-tipo="REBOTE_OF">REB OF</button>
+                        <button class="btn btn-act act-stat" data-tipo="REBOTE_DEF">REB DEF</button>
+                        <button class="btn btn-act act-stat" data-tipo="ASISTENCIA">AST</button>
+                        <button class="btn btn-act act-stat" data-tipo="ROBO">ROB</button>
+                        <button class="btn btn-act act-stat" data-tipo="TAPA">TAP</button>
+                        <button class="btn btn-act act-stat" data-tipo="PERDIDA">PER</button>
+                    </div>
                 </div>
+            </div>
+
+            <div class="log-box">
+                <div class="log-header">
+                    <span>Últimas jugadas</span>
+                    <small>Borrá una acción puntual sin tocar las demás</small>
+                </div>
+                <ul id="lista-eventos" class="event-list"></ul>
             </div>
 
             <div class="match-footer">
